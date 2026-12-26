@@ -41,7 +41,6 @@ public class GameController {
   private boolean bombActivated;
   private boolean tableGenerated;
   private boolean winner;
-  private int remainingMines;
   // Hány bomba maradt bejelöletlenül, ha a bejelölés helyes volt:
   private int unflaggedOneMines=0;
   private int unflaggedTwoMines=0;
@@ -102,7 +101,6 @@ public class GameController {
     int rows = parameters[0];
     int columns = parameters[1];
     int mineNumber = parameters[2];
-    remainingMines = mineNumber;
     if (gameMode == GameModes.DEFAULT) {
       gameTable = new DefaultTable(rows, columns, mineNumber);
       unflaggedOneMines = gameTable.getAllMines();
@@ -240,13 +238,9 @@ public class GameController {
   public void defaultMineChoser(Field selectedField) {
     if (selectedField.getFlagged()) {
       unflaggedOneMines--;
-      if (selectedField.getIsMine())
-        remainingMines--;
-    } else {
-      unflaggedOneMines++;
-      if (selectedField.getIsMine())
-        remainingMines++;
     }
+   else 
+      unflaggedOneMines++;
     window.updateMines(unflaggedOneMines, 1);
   }
 
@@ -273,11 +267,6 @@ public class GameController {
       unflaggedTwoMines++;
     } else
       unflaggedThreeMines++;
-    if (selectedField.getMineNumber() == selectedField.getFlags())
-      remainingMines--;
-    else if (selectedField.getMineNumber() == selectedField.getFlags() - 1 ||
-        selectedField.getMineNumber() == 3 && selectedField.getFlags() == 0)
-      remainingMines++;
     window.updateMines(unflaggedOneMines, 1);
     window.updateMines(unflaggedTwoMines, 2);
     window.updateMines(unflaggedThreeMines, 3);
@@ -371,6 +360,32 @@ public class GameController {
     if(unflaggedOneMines<0||unflaggedTwoMines<0||unflaggedThreeMines<0) return false;
     return true;
   }
+  
+   /**
+   * Ez a metódus ellenőrzi, hogy a játékos minden mezőt helyesen megoldott-e a
+   * táblán.
+   * Abban az esetben tér vissza igaz értékkel, ha minden nem-bomba mező fel van
+   * fedve, és minden bombát tartalmazó mezőn pontosan a benne lévő bombák
+   * számával megegyező számú zászló található.
+   * 
+   * @return true, ha a tábla helyesen meg van oldva
+   *         false, ha van még felfedetlen biztonságos mező vagy helytelenül
+   *         bejelölt bomba
+   */
+  public boolean isBoardSolved() {
+    for (int row = 0; row < gameTable.getRows(); row++) {
+      for (int col = 0; col < gameTable.getColumns(); col++) {
+        Field f = gameTable.getFieldByPosition(new Position(row, col));
+        if (!f.getIsMine() && !f.getRevealed()) {
+          return false;
+        }
+        if (f.getIsMine() && f.getFlags() != f.getMineNumber()) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
 
   /**
    * A metódus leállítja az idő számlálását a játék ablakában, ha véget ért a játék.
@@ -392,7 +407,7 @@ public class GameController {
       
       return;
     }
-    if (remainingMines == 0 && isEveryFieldSelected()) {
+    if (isBoardSolved()) {
       window.stopTimer();
       winner = true;
       window.refreshHighscoreArea();
